@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ScootShop — магазин самокатов</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: -apple-system, 'Segoe UI', Arial, sans-serif; }
+        body { background: #f1f3f5; }
+
+        /* Шапка в стиле Авито */
+        header { background: #fff; border-bottom: 1px solid #e5e7e9; padding: 12px 24px; position: sticky; top: 0; z-index: 20; }
+        .top { max-width: 1100px; margin: 0 auto; display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+        .logo { font-size: 26px; font-weight: 800; color: #0af; }
+        .logo span { color: #0ac26a; }
+        .search { flex: 1; min-width: 200px; position: relative; }
+        .search input { width: 100%; padding: 11px 40px 11px 14px; border: 1px solid #dcdfe3; border-radius: 10px; font-size: 15px; outline: none; }
+        .search input:focus { border-color: #0af; }
+        .search::after { content: '🔍'; position: absolute; right: 12px; top: 50%; transform: translateY(-50%); opacity: .5; }
+        .btn-add { background: #0af; color: #fff; border: none; padding: 11px 20px; border-radius: 10px; font-size: 15px; font-weight: 600; cursor: pointer; }
+        .btn-add:hover { background: #0096db; }
+
+        /* Категории-чипсы */
+        .cats { max-width: 1100px; margin: 16px auto 0; padding: 0 24px; display: flex; gap: 8px; overflow-x: auto; }
+        .chip { white-space: nowrap; padding: 8px 16px; border-radius: 20px; background: #fff; border: 1px solid #dcdfe3; font-size: 14px; cursor: pointer; color: #333; }
+        .chip.active { background: #e1f3ff; border-color: #0af; color: #0077c0; font-weight: 600; }
+
+        /* Витрина */
+        .wrap { max-width: 1100px; margin: 20px auto; padding: 0 24px; }
+        .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px; }
+        .card { background: #fff; border-radius: 14px; overflow: hidden; border: 1px solid #e5e7e9; display: flex; flex-direction: column; transition: box-shadow .15s; }
+        .card:hover { box-shadow: 0 4px 16px rgba(0,0,0,.08); }
+        .card .photo { width: 100%; height: 180px; object-fit: cover; background: #e9ecef; }
+        .card .body { padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
+        .card .price { font-size: 19px; font-weight: 800; }
+        .card .name { font-size: 14px; color: #222; line-height: 1.35; flex: 1; }
+        .card .meta { font-size: 12px; color: #9aa0a6; }
+        .card .phone { font-size: 14px; font-weight: 600; color: #0077c0; text-decoration: none; }
+        .card .del { margin-top: 8px; background: none; border: none; color: #9aa0a6; font-size: 13px; cursor: pointer; text-align: left; padding: 0; }
+        .card .del:hover { color: #e64646; }
+        .empty { text-align: center; color: #9aa0a6; padding: 80px 0; font-size: 17px; }
+        .empty b { color: #333; }
+
+        /* Модальное окно — как страница подачи объявления */
+        .overlay { display: none; position: fixed; inset: 0; background: rgba(10,10,15,.55); z-index: 50; justify-content: center; align-items: center; padding: 16px; }
+        .overlay.open { display: flex; }
+        .modal { background: #fff; border-radius: 16px; width: 420px; max-width: 100%; max-height: 92vh; overflow-y: auto; padding: 24px; display: flex; flex-direction: column; gap: 12px; }
+        .modal h2 { font-size: 20px; }
+        .modal label { font-size: 13px; color: #555; font-weight: 600; display: block; margin-bottom: 4px; }
+        .modal input[type=text], .modal input[type=number], .modal input[type=tel], .modal textarea, .modal select {
+            width: 100%; padding: 11px; border: 1px solid #dcdfe3; border-radius: 10px; font-size: 15px; outline: none; background: #fff;
+        }
+        .modal input:focus, .modal textarea:focus, .modal select:focus { border-color: #0af; }
+        .modal textarea { height: 70px; resize: vertical; }
+
+        /* Загрузка фото из медиатеки */
+        .dropzone { border: 2px dashed #c9ced4; border-radius: 12px; padding: 24px; text-align: center; color: #777; cursor: pointer; font-size: 14px; }
+        .dropzone:hover { border-color: #0af; color: #0af; }
+        .dropzone img { max-width: 100%; max-height: 180px; border-radius: 10px; }
+        .dropzone .small { font-size: 12px; color: #9aa0a6; margin-top: 6px; }
+
+        .btn-primary { background: #0af; color: #fff; border: none; padding: 13px; border-radius: 10px; font-size: 16px; font-weight: 600; cursor: pointer; }
+        .btn-primary:hover { background: #0096db; }
+        .btn-ghost { background: none; border: none; color: #777; cursor: pointer; font-size: 14px; padding: 6px; }
+        .btn-ghost:hover { color: #e64646; }
+    </style>
+</head>
+<body>
+
+<header>
+    <div class="top">
+        <div class="logo">Scoot<span>Shop</span></div>
+        <div class="search">
+            <input id="search" placeholder="Поиск по объявлениям..." oninput="render()">
+        </div>
+        <button class="btn-add" onclick="openModal()">＋ Разместить объявление</button>
+    </div>
+</header>
+
+<div class="cats" id="cats"></div>
+
+<div class="wrap">
+    <div class="grid" id="grid"></div>
+    <div class="empty" id="empty" style="display:none">
+        <b>Объявлений пока нет.</b><br>Нажмите «Разместить объявление» — оно появится здесь 🙂
+    </div>
+</div>
+
+<!-- Окно подачи объявления -->
+<div class="overlay" id="overlay">
+    <div class="modal">
+        <h2>Подать объявление</h2>
+
+        <div>
+            <label>Фотография</label>
+            <div class="dropzone" id="dropzone" onclick="document.getElementById('photoInput').click()">
+                <div id="dzInner">📷 Нажмите, чтобы выбрать фото<br><span class="small">из медиатеки устройства</span></div>
+                <input type="file" id="photoInput" accept="image/*" style="display:none" onchange="loadPhoto(this)">
+            </div>
+        </div>
+
+        <div>
+            <label>Название</label>
+            <input type="text" id="fName" placeholder="Например: Грипсы Root Industries, чёрные">
+        </div>
+
+        <div>
+            <label>Цена, ₽</label>
+            <input type="number" id="fPrice" placeholder="1000">
+        </div>
+
+        <div>
+            <label>Категория</label>
+            <select id="fCat">
+                <option>Деки</option>
+                <option>Вилки</option>
+                <option>Рули</option>
+                <option>Зажимы</option>
+                <option>Колёса</option>
+                <option>Грипсы</option>
+                <option>Намотки</option>
+                <option>Шкурки</option>
+                <option>Другое</option>
+            </select>
+        </div>
+
+        <div>
+            <label>Город</label>
+            <input type="text" id="fCity" placeholder="Краснодар">
+        </div>
+
+        <div>
+            <label>Телефон (необязательно)</label>
+            <input type="tel" id="fPhone" placeholder="+7 900 123-45-67">
+        </div>
+
+        <div>
+            <label>Описание</label>
+            <textarea id="fDesc" placeholder="Расскажите о товаре..."></textarea>
+        </div>
+
+        <button class="btn-primary" onclick="addProduct()">Опубликовать</button>
+        <button class="btn-ghost" onclick="closeModal()">Отмена</button>
+    </div>
+</div>
+
+<script>
+    let products = JSON.parse(localStorage.getItem('avitoClone') || '[]');
+    let pendingPhoto = null; // фото выбранное, но ещё не сохранённое
+    let activeCat = 'Все';
+
+    const CATEGORIES = ['Все', 'Деки', 'Вилки', 'Рули', 'Зажимы', 'Колёса', 'Грипсы', 'Намотки', 'Шкурки', 'Другое'];
+    const PLACEHOLDER = 'data:image/svg+xml,' + encodeURIComponent(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="200"><rect width="100%" height="100%" fill="#e9ecef"/><text x="50%" y="50%" fill="#adb5bd" font-size="16" text-anchor="middle" font-family="Arial">нет фото</text></svg>'
+    );
+
+    function save() { localStorage.setItem('avitoClone', JSON.stringify(products)); }
+
+    function esc(s) {
+        return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    }
+
+    /* ---------- Фото из медиатеки ---------- */
+
+    function loadPhoto(input) {
+        const file = input.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = e => {
+            const img = new Image();
+            img.onload = () => {
+                // Сжимаем фото, чтобы не забить память браузера
+                const MAX = 600;
+                let w = img.width, h = img.height;
+                if (w > h && w > MAX) { h = h * MAX / w; w = MAX; }
+                else if (h > MAX) { w = w * MAX / h; h = MAX; }
+                const c = document.createElement('canvas');
+                c.width = w; c.height = h;
+                c.getContext('2d').drawImage(img, 0, 0, w, h);
+                pendingPhoto = c.toDataURL('image/jpeg', 0.8);
+
+                document.getElementById('dzInner').innerHTML =
+                    '<img src="' + pendingPhoto + '"><div class="small">нажмите, чтобы заменить</div>';
+            };
+            img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+        input.value = '';
+    }
+
+    /* ---------- Отрисовка ---------- */
+
+    function renderCats() {
+        document.getElementById('cats').innerHTML = CATEGORIES.map(c =>
+            `<div class="chip ${c === activeCat ? 'active' : ''}" onclick="setCat('${c}')">${c}</div>`
+        ).join('');
+    }
+
+    function setCat(c) { activeCat = c; renderCats(); render(); }
+
+    function render() {
+        const query = document.getElementById('search').value.toLowerCase();
+        const visible = products.filter(p =>
+            (activeCat === 'Все' || p.category === activeCat) &&
+            p.name.toLowerCase().includes(query)
+        );
+
+        document.getElementById('empty').style.display = visible.length ? 'none' : 'block';
+
+        document.getElementById('grid').innerHTML = visible.map(p => `
+            <div class="card">
+                <img class="photo" src="${p.img || PLACEHOLDER}" alt="">
+                <div class="body">
+                    <div class="price">${Number(p.price).toLocaleString('ru-RU')} ₽</div>
+                    <div class="name">${esc(p.name)}</div>
+                    <div class="meta">${esc(p.category)} · ${esc(p.city || '')}</div>
+                    ${p.desc ? `<div class="meta">${esc(p.desc)}</div>` : ''}
+                    ${p.phone ? `<a class="phone" href="tel:${esc(String(p.phone).replace(/[^+\d]/g, ''))}">📞 ${esc(p.phone)}</a>` : ''}
+                    <button class="del" onclick="removeProduct(${p.id})">Убрать объявление</button>
+                </div>
+            </div>
+        `).join('');
+    }
+
+    /* ---------- Работа с объявлениями ---------- */
+
+    function openModal() {
+        document.getElementById('overlay').classList.add('open');
+    }
+    function closeModal() {
+        document.getElementById('overlay').classList.remove('open');
+        resetForm();
+    }
+    function resetForm() {
+        pendingPhoto = null;
+        ['fName','fPrice','fCity','fPhone','fDesc'].forEach(id => document.getElementById(id).value = '');
+        document.getElementById('fCat').selectedIndex = 0;
+        document.getElementById('dzInner').innerHTML =
+            '📷 Нажмите, чтобы выбрать фото<br><span class="small">из медиатеки устройства</span>';
+    }
+
+    function addProduct() {
+        const name = document.getElementById('fName').value.trim();
+        const price = document.getElementById('fPrice').value.trim();
+        const phone = document.getElementById('fPhone').value.trim();
+
+        if (!name || !price) { alert('Заполните название и цену'); return; }
+        if (price <= 0) { alert('Цена должна быть больше нуля'); return; }
+
+        products.push({
+            id: Date.now(),
+            name: name,
+            price: Number(price),
+            img: pendingPhoto,
+            desc: document.getElementById('fDesc').value.trim(),
+            category: document.getElementById('fCat').value,
+            city: document.getElementById('fCity').value.trim() || 'Краснодар',
+            phone: phone
+        });
+        save();
+        render();
+        closeModal();
+    }
+
+    function removeProduct(id) {
+        if (!confirm('Убрать это объявление?')) return;
+        products = products.filter(p => p.id !== id);
+        save();
+        render();
+    }
+
+    renderCats();
+    render();
+</script>
+</body>
+</html>
+
+        });
+    </script>
+</body>
+</html>
